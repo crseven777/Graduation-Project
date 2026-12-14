@@ -1,0 +1,32 @@
+# Python caches and local environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+.env/
+*.egg-info/
+build/
+dist/
+
+# Generated datasets, training artifacts, and logs
+/data/
+/checkpoints/
+/outputs/
+/logs/
+*.log
+
+# Rendered videos
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.webm
+*.gif
+
+# External checkout (record its revision in configs/openarm_v1.yaml)
+/assets/openarm_mujoco/

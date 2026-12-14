@@ -1,0 +1,36 @@
+# World coordinates in metres. +X forward, +Y robot left.
+scene_xml: assets/scenes/openarm_tabletop_base.xml
+tabletop:
+  height: 0.29
+  x: [0.15, 0.55]
+  y: [-0.36, 0.36]
+workspace:
+  left:   {x: [0.28, 0.34], y: [0.14, 0.24]}
+  center: {x: [0.27, 0.31], y: [-0.08, 0.08]}
+  right:  {x: [0.28, 0.34], y: [-0.24, -0.14]}
+camera:
+  name: top_camera
+  modality: rgb
+  width: 224
+  height: 224
+  position: [0.83, 0, 1.23]
+  xyaxes: [0, 1, 0, -0.8660254, 0, 0.5]
+  fovy_degrees: 46
+control:
+  frequency_hz: 20
+  max_joint_step_rad: 0.055
+  max_gripper_step_m: 0.01
+  close_preload_m: -0.005
+ik:
+  damping: 0.03
+  orientation_weight_m: 0.20
+  gain: 0.4
+  posture_gain: 0.08
+  posture_rad:
+    left: [-0.65, -0.56, 0.72, 1.25, -1.1, 0.4, 1.39]
+    right: [0.65, 0.56, -0.72, 1.25, 1.1, -0.4, -1.39]
+# Mirror Y and roll for the right TCP. Local +Z is the approach axis.
+smoke:
+  A: {left_xyz: [0.32, 0.21, 0.32], roll_deg: 180, steps: 120}
+  B: {left_xyz: [0.29, 0.065, 0.43], roll_deg: 145, steps: 100}
+  gripper_steps: 20

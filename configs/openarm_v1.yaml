@@ -1,0 +1,257 @@
+# Verified against the local V1 checkout; paths are relative to repository root.
+# channels is the authoritative 16-element state/action order, NOT raw qpos order.
+# nq=nv=18 includes both fingers per gripper; only finger1 is actuated.
+# This pedestal scene has a floor/lights, but no tabletop or task objects.
+# Existing control sites are wrist sites; hand_tcp bodies are 0.1951 m along wrist +Z.
+schema_version: 1
+robot: openarm_v1
+asset:
+  repository: https://github.com/enactic/openarm_mujoco
+  revision: e7deadedb4efab16f7ae9dae0261bcefc726ae6e
+  xml: assets/openarm_mujoco/v1/pedestal/pedestal.xml
+  base_body: openarm_body_link0
+  origin_site: arm_origin
+  origin_position: [0, 0, 0.697]
+  world_site: world_site
+  floor_geom: floor
+simulation:
+  timestep: 0.001
+  integrator: implicitfast
+  gravity: [0, 0, -9.81]
+  nq: 18
+  nv: 18
+  nu: 16
+  neq: 2
+  ntendon: 2
+  home_keyframe: home
+control:
+  frequency_hz: 20
+  physics_steps_per_control: 50
+  representation: absolute_joint_position
+  ordering: [left_arm_7, left_gripper_1, right_arm_7, right_gripper_1]
+  gripper_coordinate: driven_finger_slide_m
+  gripper_command_note: Negative ctrl values provide closing preload; they are not negative physical finger
+    positions.
+channels:
+- joint: openarm_left_joint1
+  actuator: left_joint1_ctrl
+  type: hinge
+  unit: rad
+  axis: [0.0, 0.0, 1.0]
+  joint_range: [-3.490659, 1.3962629999999998]
+  ctrl_range: [-3.490659, 1.396263]
+  force_range: [-40.0, 40.0]
+  kp: 230.0
+  kv: 2.7
+  home: 0.0
+- joint: openarm_left_joint2
+  actuator: left_joint2_ctrl
+  type: hinge
+  unit: rad
+  axis: [-1.0, 0.0, 0.0]
+  joint_range: [-3.3161253267948965, 0.17453267320510335]
+  ctrl_range: [-3.3161253267948965, 0.17453267320510335]
+  force_range: [-40.0, 40.0]
+  kp: 230.0
+  kv: 2.7
+  home: 0.0
+- joint: openarm_left_joint3
+  actuator: left_joint3_ctrl
+  type: hinge
+  unit: rad
+  axis: [0.0, 0.0, 1.0]
+  joint_range: [-1.570796, 1.570796]
+  ctrl_range: [-1.570796, 1.570796]
+  force_range: [-27.0, 27.0]
+  kp: 190.0
+  kv: 2.2
+  home: 0.0
+- joint: openarm_left_joint4
+  actuator: left_joint4_ctrl
+  type: hinge
+  unit: rad
+  axis: [0.0, 1.0, 0.0]
+  joint_range: [0.0, 2.443461]
+  ctrl_range: [0.0, 2.443461]
+  force_range: [-27.0, 27.0]
+  kp: 190.0
+  kv: 2.2
+  home: 1.570796
+- joint: openarm_left_joint5
+  actuator: left_joint5_ctrl
+  type: hinge
+  unit: rad
+  axis: [0.0, 0.0, 1.0]
+  joint_range: [-1.570796, 1.570796]
+  ctrl_range: [-1.570796, 1.570796]
+  force_range: [-7.0, 7.0]
+  kp: 30.0
+  kv: 1.5
+  home: 0.0
+- joint: openarm_left_joint6
+  actuator: left_joint6_ctrl
+  type: hinge
+  unit: rad
+  axis: [1.0, 0.0, 0.0]
+  joint_range: [-0.785398, 0.785398]
+  ctrl_range: [-0.785398, 0.785398]
+  force_range: [-7.0, 7.0]
+  kp: 30.0
+  kv: 1.5
+  home: 0.0
+- joint: openarm_left_joint7
+  actuator: left_joint7_ctrl
+  type: hinge
+  unit: rad
+  axis: [0.0, -1.0, 0.0]
+  joint_range: [-1.570796, 1.570796]
+  ctrl_range: [-1.570796, 1.570796]
+  force_range: [-7.0, 7.0]
+  kp: 30.0
+  kv: 1.5
+  home: 0.0
+- joint: openarm_left_finger_joint1
+  actuator: left_finger1_ctrl
+  type: slide
+  unit: m
+  axis: [0.0, -1.0, 0.0]
+  joint_range: [0.0, 0.044]
+  ctrl_range: [-0.005, 0.044]
+  force_range: [-150.75, 150.75]
+  kp: 5664.0
+  kv: 113.3
+  home: 0.044
+- joint: openarm_right_joint1
+  actuator: right_joint1_ctrl
+  type: hinge
+  unit: rad
+  axis: [0.0, 0.0, 1.0]
+  joint_range: [-1.396263, 3.490659]
+  ctrl_range: [-1.396263, 3.490659]
+  force_range: [-40.0, 40.0]
+  kp: 230.0
+  kv: 2.7
+  home: 0.0
+- joint: openarm_right_joint2
+  actuator: right_joint2_ctrl
+  type: hinge
+  unit: rad
+  axis: [-1.0, 0.0, 0.0]
+  joint_range: [-0.17453267320510335, 3.3161253267948965]
+  ctrl_range: [-0.17453267320510335, 3.3161253267948965]
+  force_range: [-40.0, 40.0]
+  kp: 230.0
+  kv: 2.7
+  home: 0.0
+- joint: openarm_right_joint3
+  actuator: right_joint3_ctrl
+  type: hinge
+  unit: rad
+  axis: [0.0, 0.0, 1.0]
+  joint_range: [-1.570796, 1.570796]
+  ctrl_range: [-1.570796, 1.570796]
+  force_range: [-27.0, 27.0]
+  kp: 190.0
+  kv: 2.2
+  home: 0.0
+- joint: openarm_right_joint4
+  actuator: right_joint4_ctrl
+  type: hinge
+  unit: rad
+  axis: [0.0, 1.0, 0.0]
+  joint_range: [0.0, 2.443461]
+  ctrl_range: [0.0, 2.443461]
+  force_range: [-27.0, 27.0]
+  kp: 190.0
+  kv: 2.2
+  home: 1.570796
+- joint: openarm_right_joint5
+  actuator: right_joint5_ctrl
+  type: hinge
+  unit: rad
+  axis: [0.0, 0.0, 1.0]
+  joint_range: [-1.570796, 1.570796]
+  ctrl_range: [-1.570796, 1.570796]
+  force_range: [-7.0, 7.0]
+  kp: 30.0
+  kv: 1.5
+  home: 0.0
+- joint: openarm_right_joint6
+  actuator: right_joint6_ctrl
+  type: hinge
+  unit: rad
+  axis: [1.0, 0.0, 0.0]
+  joint_range: [-0.785398, 0.785398]
+  ctrl_range: [-0.785398, 0.785398]
+  force_range: [-7.0, 7.0]
+  kp: 30.0
+  kv: 1.5
+  home: 0.0
+- joint: openarm_right_joint7
+  actuator: right_joint7_ctrl
+  type: hinge
+  unit: rad
+  axis: [0.0, 1.0, 0.0]
+  joint_range: [-1.570796, 1.570796]
+  ctrl_range: [-1.570796, 1.570796]
+  force_range: [-7.0, 7.0]
+  kp: 30.0
+  kv: 1.5
+  home: 0.0
+- joint: openarm_right_finger_joint1
+  actuator: right_finger1_ctrl
+  type: slide
+  unit: m
+  axis: [0.0, -1.0, 0.0]
+  joint_range: [0.0, 0.044]
+  ctrl_range: [-0.005, 0.044]
+  force_range: [-150.75, 150.75]
+  kp: 5664.0
+  kv: 113.3
+  home: 0.044
+grippers:
+  left:
+    driven_joint: openarm_left_finger_joint1
+    follower_joint: openarm_left_finger_joint2
+    follower_range: [0.0, 0.044]
+    follower_axis: [0, 1, 0]
+    equality_polycoef: [0, 1, 0, 0, 0]
+    tendon: split_left
+    tendon_coefficients: [0.5, 0.5]
+    closed_joint_position: 0.0
+    open_joint_position: 0.044
+  right:
+    driven_joint: openarm_right_finger_joint1
+    follower_joint: openarm_right_finger_joint2
+    follower_range: [0.0, 0.044]
+    follower_axis: [0, 1, 0]
+    equality_polycoef: [0, 1, 0, 0, 0]
+    tendon: split_right
+    tendon_coefficients: [0.5, 0.5]
+    closed_joint_position: 0.0
+    open_joint_position: 0.044
+end_effectors:
+  left:
+    wrist_body: openarm_left_link7
+    control_site: left_ee_control_point
+    site_position_in_wrist: [0, 0, 0]
+    site_quaternion_wxyz: [0, 1, 0, 0]
+    hand_body: openarm_left_hand
+    hand_position_in_wrist: [0, 0, 0.1001]
+    tcp_body: openarm_left_hand_tcp
+    tcp_position_in_hand: [0, 0, 0.095]
+  right:
+    wrist_body: openarm_right_link7
+    control_site: right_ee_control_point
+    site_position_in_wrist: [0, 0, 0]
+    site_quaternion_wxyz: [0, 1, 0, 0]
+    hand_body: openarm_right_hand
+    hand_position_in_wrist: [0, 0, 0.1001]
+    tcp_body: openarm_right_hand_tcp
+    tcp_position_in_hand: [0, 0, 0.095]
+cameras:
+  modality: rgb
+  width: 224
+  height: 224
+  names: [front_camera, side_camera]
+  fovy_degrees: 90.0

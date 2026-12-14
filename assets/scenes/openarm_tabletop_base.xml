@@ -1,0 +1,13 @@
+<mujoco model="OpenArm V1 tabletop">
+  <include file="../openarm_mujoco/v1/pedestal/pedestal.xml"/>
+  <compiler meshdir="../openarm_mujoco/v1/meshes"/>
+  <visual>
+    <quality shadowsize="2048"/>
+  </visual>
+  <worldbody>
+    <geom name="tabletop" type="box" pos=".35 0 .27" size=".20 .36 .02"
+          rgba=".62 .52 .40 1" friction="1 .005 .0001"/>
+    <camera name="top_camera" mode="fixed" pos=".83 0 1.23"
+            xyaxes="0 1 0  -.8660254 0 .5" fovy="46"/>
+  </worldbody>
+</mujoco>
