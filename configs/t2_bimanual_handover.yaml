@@ -1,0 +1,44 @@
+scene_xml: assets/scenes/t2_bimanual_handover.xml
+robot_config: configs/openarm_v1.yaml
+base_config: configs/tabletop_base.yaml
+max_steps: 320
+object:
+  name: bar
+  half_size: [0.019, 0.08, 0.019]
+  spawn_x: [0.28, 0.30]
+  spawn_y: [-0.14, -0.08]
+goal:
+  site: left_zone
+  half_extent_xy: [0.065, 0.105]
+success:
+  lift_m: 0.04
+  release_height_m: 0.012
+  rest_height_tol_m: 0.002
+  max_speed_m_s: 0.015
+  max_spin_rad_s: 0.15
+  settle_steps: 20
+expert:
+  yaw_deg: 90
+  grasp_offset_m: 0.05
+  approach_m: 0.06
+  carry_m: 0.075
+  release_m: 0.006
+  retreat_offset_m: [0, -0.065, 0]
+  travel_per_step_m: 0.008
+  position_tol_m: 0.006
+  lift_tol_m: 0.012
+  angle_tol_deg: 5
+  dwell_steps: 3
+  grip_steps: 9
+  idle_left_xyz: [0.29, 0.15, 0.385]
+  retreat_right_xyz: [0.29, -0.16, 0.385]
+handover:
+  center_xy: [0.29, 0]
+  tolerance_xy: [0.03, 0.03]
+  overlap_steps: 3
+  left_only_steps: 3
+# Bias the redundant elbows to keep wrist joint 6 within range at 90° yaw.
+ik:
+  posture_rad:
+    right: [0.85, 0.7, -1.5, 1.25, 0.5, 0.2, -0.8]
+    left: [-0.85, -0.7, 1.5, 1.25, -0.5, -0.2, 0.8]

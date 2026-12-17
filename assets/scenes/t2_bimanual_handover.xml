@@ -1,0 +1,12 @@
+<mujoco model="OpenArm V1 handover">
+  <include file="openarm_tabletop_base.xml"/>
+  <worldbody>
+    <body name="bar" pos=".29 -.11 .309">
+      <freejoint name="bar"/>
+      <geom name="bar" type="box" size=".019 .08 .019" mass=".06"
+            rgba="1 .14 .02 1" friction="1 .005 .0001" solref=".005 1"/>
+    </body>
+    <site name="left_zone" type="box" pos=".29 .13 .29" size=".065 .105 .0002"
+          rgba=".03 .72 .76 .85"/>
+  </worldbody>
+</mujoco>

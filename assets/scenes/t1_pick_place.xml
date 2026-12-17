@@ -1,0 +1,12 @@
+<mujoco model="OpenArm V1 pick and place">
+  <include file="openarm_tabletop_base.xml"/>
+  <worldbody>
+    <body name="cube" pos=".29 -.16 .311">
+      <freejoint name="cube"/>
+      <geom name="cube" type="box" size=".021 .021 .021" mass=".04"
+            rgba="1 .14 .02 1" friction="1 .005 .0001" solref=".005 1"/>
+    </body>
+    <site name="place_zone" type="box" pos=".30 -.045 .29" size=".06 .06 .0002"
+          rgba=".03 .72 .76 .85"/>
+  </worldbody>
+</mujoco>

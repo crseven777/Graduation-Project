@@ -1,0 +1,21 @@
+# Shared native LeRobot recording/inspection settings; robot and camera contracts
+# come from each task's robot_config and base_config, respectively.
+tasks:
+  t1:
+    config: configs/t1_pick_place.yaml
+    instruction: Pick up the cube with the right arm and place it in the target zone.
+  t2:
+    config: configs/t2_bimanual_handover.yaml
+    instruction: Pick up the bar, hand it from right to left, and place it in the left target zone.
+encoding:
+  vcodec: h264
+  encoder_threads: 2
+collection:
+  attempts_per_episode: 2
+inspection:
+  samples_per_episode: 4
+  rgb_min_std: 0.01
+  # Single-process verification also runs in sandboxes without IPC sockets.
+  # Set to 2 for a worker-process check on the training host.
+  dataloader_workers: 0
+  dataloader_batch_size: 8

@@ -68,18 +68,29 @@ class IKController:
         dq /= max(1, np.max(np.abs(dq) / self.delta[arm]))
         return q + dq + self.data.qfrc_bias[self.dofs[arm]] / self.kp[arm]
 
-    def step(self, targets, close=(False, False)):
-        """Track {side: (xyz, 3x3 rotation)} for one tick. Return applied action."""
+    def compute_action(self, targets, close=(False, False)):
+        """Map {side: (xyz, 3x3 rotation)} to a command without advancing physics."""
         q = self.state()
         desired = q.copy()
         for side, (arm, body) in self.arms.items():
             desired[arm] = self._solve(side, arm, body, targets[side], q[arm])
         desired[7::8] = np.where(close, self.closed, self.open)
+        return self.clamp_action(desired)
+
+    def clamp_action(self, desired):
+        desired = np.asarray(desired, dtype=float)
+        if desired.shape != self.act.shape or not np.isfinite(desired).all():
+            raise ValueError("Expected a finite 16-DoF action")
         previous = self.action()
         command = previous + np.clip(desired - previous, -self.delta, self.delta)
         command = np.clip(command, self.low, self.high)
         if not np.isfinite(command).all():
             raise ValueError("Non-finite IK command")
+        return command
+
+    def step(self, targets, close=(False, False)):
+        """Track TCP targets for one control tick and return the applied action."""
+        command = self.compute_action(targets, close)
         self.data.ctrl[self.act] = command
         mujoco.mj_step(self.model, self.data, nstep=self.substeps)
         mujoco.mj_forward(self.model, self.data)
