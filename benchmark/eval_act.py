@@ -169,7 +169,9 @@ def rollout(env, contract, policy, pre, post, args, seed):
     if success:
         failure_category = "success"
     elif info["dropped"]:
-        failure_category = "out_of_goal_contact" if held_any else "airborne_grip_loss"
+        failure_category = info.get("drop_reason")
+        if failure_category not in ("out_of_goal_contact", "table_impact_unheld", "airborne_grip_loss"):
+            raise ValueError(f"Missing or unexpected drop_reason: {failure_category!r}")
     else:
         failure_category = "held_timeout" if held_any else "other_timeout"
     return dict(

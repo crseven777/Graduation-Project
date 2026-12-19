@@ -81,6 +81,7 @@ class TabletopTaskEnv:
         mujoco.mj_forward(self.model, self.data)
         self.steps = self.settled = self.overlap = self.left_only = 0
         self.lifted = self.transferred = self.dropped = False
+        self.drop_reason = None
         self.held = dict.fromkeys(self.fingers, False)
         return self.get_obs()
 
@@ -116,6 +117,10 @@ class TabletopTaskEnv:
             # Flag table impacts on any substep; flag mid-air loss of grip on 20 Hz ticks
             # to avoid false aborts from 1 ms solver contact flicker during policy rollout.
             if not placing and (table or (tick and not supported)):
+                if not self.dropped:
+                    self.drop_reason = (
+                        "out_of_goal_contact" if table and supported else
+                        "table_impact_unheld" if table else "airborne_grip_loss")
                 self.dropped = True
         if not tick:
             return
@@ -167,7 +172,8 @@ class TabletopTaskEnv:
         success = self.check_success()
         done = success or self.dropped or self.steps >= self.cfg["max_steps"]
         info = dict(steps=self.steps, lifted=self.lifted, transferred=self.transferred,
-                    dropped=self.dropped, held=self.held.copy(), action=command)
+                    dropped=self.dropped, drop_reason=self.drop_reason,
+                    held=self.held.copy(), action=command)
         return self.get_obs() if observe else None, success, done, info
 
     def close(self):
