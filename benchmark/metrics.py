@@ -40,4 +40,19 @@ def summarize_episodes(rows, task):
     latency = np.average([r["mean_inference_latency_ms"] for r in rows],
                          weights=[r["steps"] for r in rows])
     summary.update(mean_inference_latency_ms=float(latency), effective_hz=float(1000 / latency))
+    if "failure_category" in rows[0]:
+        counts: dict[str, int] = {}
+        for r in rows:
+            cat = r["failure_category"]
+            counts[cat] = counts.get(cat, 0) + 1
+        summary["failure_breakdown"] = counts
+    if "goal_margin_mm" in rows[0]:
+        margins = [float(r["goal_margin_mm"]) for r in rows]
+        summary["mean_goal_margin_mm"] = float(np.mean(margins))
+        summary["min_goal_margin_mm"] = float(np.min(margins))
+    for field in ("right_grasp_offset_y_mm", "left_grasp_offset_y_mm", "final_obj_y_mm"):
+        if field in rows[0]:
+            valid = [float(r[field]) for r in rows if r[field] is not None and np.isfinite(r[field])]
+            if valid:
+                summary[f"mean_{field}"] = float(np.mean(valid))
     return summary

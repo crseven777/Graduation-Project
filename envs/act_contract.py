@@ -46,6 +46,15 @@ def check_processors(config, pre, post):
                     raise ValueError(f"Invalid {key} {stat}, expected finite {shape}")
                 if stat == "std" and (value < 0).any():
                     raise ValueError(f"Negative standard deviation for {key}")
+            if key == IMAGE:
+                mean = np.asarray(step.stats[key]["mean"], dtype=np.float64)
+                std = np.asarray(step.stats[key]["std"], dtype=np.float64)
+                if ((mean < 0.0) | (mean > 1.0)).any():
+                    raise ValueError(f"RGB mean outside [0, 1]: {mean.ravel().tolist()}")
+                # A real [0, 1] RGB frame has channel std well above 0.02 and at most 0.5.
+                # Rejects LeRobot uint8-overflow stats (~1e-4) and [0, 255] scale mismatches.
+                if ((std < 0.02) | (std > 0.5)).any():
+                    raise ValueError(f"Corrupted RGB std outside [0.02, 0.5]: {std.ravel().tolist()}")
     for stat in ("mean", "std"):
         if not np.array_equal(action_stats[0][stat], action_stats[1][stat]):
             raise ValueError(f"Processors disagree on action {stat}")

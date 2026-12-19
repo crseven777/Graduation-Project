@@ -106,6 +106,13 @@ def save_video(path, frames, contract):
             output.mux(packet)
 
 
+def _signed_goal_margin_mm(env):
+    """Signed horizontal margin inside the goal zone (mm); positive means inside."""
+    extent = np.abs(env.obj.xmat.reshape(3, 3)[:2]) @ env.geom.size
+    margins = env.bounds - (np.abs(env.obj.xpos[:2] - env.goal.xpos[:2]) + extent)
+    return float(np.min(margins) * 1000.0)
+
+
 @torch.inference_mode()
 def rollout(env, contract, policy, pre, post, args, seed):
     rng = np.random.default_rng(seed)
@@ -119,6 +126,10 @@ def rollout(env, contract, policy, pre, post, args, seed):
     post.reset()
     actions, frames = [], []
     inference_s = 0.0
+    right_grasp_offset_y_mm = None
+    handover_bar_y_mm = None
+    left_grasp_offset_y_mm = None
+    max_clamp_diff = 0.0
     while True:
         contract.check_rgb(obs["rgb"])
         state = obs["state"]
@@ -140,13 +151,39 @@ def rollout(env, contract, policy, pre, post, args, seed):
         if action.shape != (1, *contract.vector_shape) or not np.isfinite(action).all():
             raise ValueError(f"Invalid ACT action, expected finite batch of one, got {action.shape}")
         obs, success, done, info = env.step(action[0])
-        actions.append(info["action"])
+        executed = info["action"]
+        max_clamp_diff = max(max_clamp_diff, float(np.max(np.abs(executed - action[0]))))
+        actions.append(executed)
+        if right_grasp_offset_y_mm is None and info["lifted"]:
+            right_grasp_offset_y_mm = float((env.ik.arms["right"][1].xpos[1] - env.obj.xpos[1]) * 1000.0)
+        if handover_bar_y_mm is None and env.overlap > 0:
+            handover_bar_y_mm = float(env.obj.xpos[1] * 1000.0)
+        if left_grasp_offset_y_mm is None and info["transferred"]:
+            left_grasp_offset_y_mm = float((env.ik.arms["left"][1].xpos[1] - env.obj.xpos[1]) * 1000.0)
         if done:
             break
     if args.save_video:
         save_video(args.output_dir / f"episode_{seed:06d}.mp4", frames, contract)
     metrics = episode_metrics(success, info, actions, inference_s, contract.fps)
-    return dict(seed=seed, spawn_x=xy[0], spawn_y=xy[1], lifted=bool(info["lifted"]), **metrics)
+    held_any = bool(info["held"]["left"] or info["held"]["right"])
+    if success:
+        failure_category = "success"
+    elif info["dropped"]:
+        failure_category = "out_of_goal_contact" if held_any else "airborne_grip_loss"
+    else:
+        failure_category = "held_timeout" if held_any else "other_timeout"
+    return dict(
+        seed=seed, spawn_x=xy[0], spawn_y=xy[1], lifted=bool(info["lifted"]),
+        failure_category=failure_category,
+        goal_margin_mm=_signed_goal_margin_mm(env),
+        final_obj_y_mm=float(env.obj.xpos[1] * 1000.0),
+        final_height_mm=float((env.obj.xpos[2] - env.rest_z) * 1000.0),
+        right_grasp_offset_y_mm=right_grasp_offset_y_mm,
+        handover_bar_y_mm=handover_bar_y_mm,
+        left_grasp_offset_y_mm=left_grasp_offset_y_mm,
+        max_clamp_diff=max_clamp_diff,
+        **metrics,
+    )
 
 
 def evaluate(args):

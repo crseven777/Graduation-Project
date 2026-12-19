@@ -13,12 +13,12 @@ sys.path.insert(0, str(ROOT))
 os.environ["HF_HUB_OFFLINE"] = os.environ["HF_DATASETS_OFFLINE"] = "1"
 os.environ.setdefault("HF_DATASETS_CACHE", str(ROOT / "outputs/.cache/huggingface/datasets"))
 
+import av
 import numpy as np
 import torch
 from torch.utils.data import DataLoader
-from lerobot.datasets.compute_stats import aggregate_stats
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
-from lerobot.datasets.utils import cycle, load_nested_dataset, unflatten_dict
+from lerobot.datasets.utils import cycle
 from lerobot.policies.act.configuration_act import ACTConfig
 from lerobot.policies.act.modeling_act import ACTPolicy
 from lerobot.policies.factory import make_pre_post_processors
@@ -61,21 +61,54 @@ def parse_args():
     return args
 
 
-def normalization_stats(dataset):
-    # meta.episodes omits the stats/* columns in 0.4.4. Read just the selected
-    # metadata rows and pool with the same count weighting as save_episode().
+def _rgb_stats_float64(dataset):
+    """Compute exact [0, 1] per-channel RGB mean/std in float64 over selected episodes.
+
+    Avoids LeRobot 0.4.4 compute_stats.py uint8 squaring overflow that zeroes
+    within-episode image variance and corrupts RGB normalization by ~1000x.
+    """
     episodes = dataset.episodes if dataset.episodes is not None else list(range(dataset.num_episodes))
-    rows = load_nested_dataset(dataset.root / "meta/episodes", episodes=episodes)
-    if sorted(rows["episode_index"]) != episodes:
-        raise ValueError("Missing or duplicate episode statistics")
-    images = []
-    for row in rows:
-        image_stats = unflatten_dict({k: np.asarray(v) for k, v in row.items()
-                                      if k.startswith(f"stats/{IMAGE}/")})
-        images.append(image_stats["stats"])
-    stats = aggregate_stats(images)
-    # LeRobot's float32 E[x²] - E[x]² can give a nonzero std for a fixed joint.
-    # Use the selected, unpadded rows directly for stable vector statistics.
+    by_video: dict[Path, list[tuple[int, int]]] = {}
+    for ep_idx in episodes:
+        meta = dataset.meta.episodes[ep_idx]
+        if int(meta["episode_index"]) != ep_idx:
+            raise ValueError(f"Episode metadata index mismatch: {meta['episode_index']} != {ep_idx}")
+        video_path = dataset.root / dataset.meta.get_video_file_path(ep_idx, IMAGE)
+        start = int(round(float(meta[f"videos/{IMAGE}/from_timestamp"]) * dataset.fps))
+        length = int(meta["length"])
+        by_video.setdefault(video_path, []).append((start, start + length))
+
+    channel_sum = np.zeros(3, dtype=np.float64)
+    channel_sq_sum = np.zeros(3, dtype=np.float64)
+    pixel_count = 0
+    frame_count = 0
+    for video_path, ranges in sorted(by_video.items()):
+        selected = np.zeros(max(end for _, end in ranges), dtype=bool)
+        for start, end in ranges:
+            selected[start:end] = True
+        with av.open(str(video_path)) as container:
+            for idx, frame in enumerate(container.decode(video=0)):
+                if idx >= len(selected):
+                    break
+                if not selected[idx]:
+                    continue
+                rgb = frame.to_ndarray(format="rgb24").astype(np.float64) / 255.0
+                channel_sum += rgb.sum(axis=(0, 1))
+                channel_sq_sum += np.square(rgb).sum(axis=(0, 1))
+                pixel_count += rgb.shape[0] * rgb.shape[1]
+                frame_count += 1
+    if frame_count != len(dataset):
+        raise ValueError(f"Decoded {frame_count} RGB frames for stats, expected {len(dataset)}")
+    mean = channel_sum / pixel_count
+    var = np.maximum(channel_sq_sum / pixel_count - np.square(mean), 0.0)
+    std = np.sqrt(var)
+    return dict(mean=mean.reshape(3, 1, 1), std=std.reshape(3, 1, 1), count=np.array([frame_count]))
+
+
+def normalization_stats(dataset):
+    # Compute both RGB and vector stats directly in float64 over the selected,
+    # unpadded rows (no uint8 overflow, no float32 E[x^2]-E[x]^2 drift).
+    stats = {IMAGE: _rgb_stats_float64(dataset)}
     vectors = dataset.hf_dataset.select_columns([STATE, ACTION]).with_format("numpy")[:]
     for key, values in vectors.items():
         stats[key] = dict(mean=values.mean(axis=0, dtype=np.float64),
@@ -149,20 +182,34 @@ def train(args):
     summary = dict(trainer="scripts/train_act.py", lerobot_version=version, task=args.task,
                    num_episodes=dataset.num_episodes, num_frames=len(dataset), fps=dataset.fps,
                    joint_names=contract.names, step=0, complete=False,
+                   rgb_stats=dict(mean=stats[IMAGE]["mean"].ravel().tolist(),
+                                  std=stats[IMAGE]["std"].ravel().tolist()),
                    settings={k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()})
     write_json(out / "train_summary.json", summary)
     print(f"{args.task} | {dataset.num_episodes} episodes, {len(dataset)} frames | "
           f"{args.device} AMP={args.use_amp} | {out}", flush=True)
+    print(f"RGB stats mean={np.round(stats[IMAGE]['mean'].ravel(), 4).tolist()} "
+          f"std={np.round(stats[IMAGE]['std'].ravel(), 4).tolist()}", flush=True)
     with (out / "loss_log.csv").open("w", newline="") as file:
-        log = csv.DictWriter(file, fieldnames=["step", "loss", "grad_norm", "steps_per_sec", "peak_vram_mb"])
+        log = csv.DictWriter(
+            file,
+            fieldnames=["step", "loss", "l1_loss", "kld_loss", "grad_norm", "steps_per_sec", "peak_vram_mb"],
+        )
         log.writeheader()
         start = perf_counter()
         last = 0
         for step in range(1, args.steps + 1):
             batch = pre(next(batches))
+            if step == 1:
+                img = batch[IMAGE]
+                img_abs_max = img.abs().max().item()
+                print(f"Step 1 norm RGB: mean={img.mean().item():.4f} std={img.std().item():.4f} "
+                      f"range=[{img.min().item():.2f}, {img.max().item():.2f}]", flush=True)
+                if img_abs_max > 20.0:
+                    raise ValueError(f"Normalized RGB magnitude exploded: max|x|={img_abs_max:.2f}")
             optimizer.zero_grad(set_to_none=True)
             with torch.autocast(args.device, dtype=amp_dtype, enabled=args.use_amp):
-                loss, _ = policy(batch)
+                loss, loss_dict = policy(batch)
             if not torch.isfinite(loss):
                 raise FloatingPointError(f"Non-finite loss at step {step}")
             scaler.scale(loss).backward()
@@ -172,7 +219,10 @@ def train(args):
             scaler.step(optimizer)
             scaler.update()
             if step == 1 or step % args.log_freq == 0 or step == args.steps:
-                row = dict(step=step, loss=loss.item(), grad_norm=norm.item(),
+                row = dict(step=step, loss=loss.item(),
+                           l1_loss=float(loss_dict.get("l1_loss", np.nan)),
+                           kld_loss=float(loss_dict.get("kld_loss", np.nan)),
+                           grad_norm=norm.item(),
                            steps_per_sec=(step - last) / (perf_counter() - start),
                            peak_vram_mb=torch.cuda.max_memory_allocated() / 2**20 if cuda else 0)
                 log.writerow(row)
