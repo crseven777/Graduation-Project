@@ -1,0 +1,26 @@
+# Paths relative to the project root. Use separate output dirs for ablations.
+tasks:
+  t1:
+    dataset_dir: data/lerobot/t1_pick_place
+    repo_id: local/t1_pick_place
+    output_dir: outputs/act/t1
+  t2:
+    dataset_dir: data/lerobot/t2_bimanual_handover
+    repo_id: local/t2_bimanual_handover
+    output_dir: outputs/act/t2
+
+seed: 0
+device: auto
+batch_size: 16
+num_workers: 2
+use_amp: true
+steps: 30000
+log_freq: 100
+save_freq: 5000
+chunk_size: 20
+n_action_steps: 20
+kl_weight: 10.0
+vision_backbone: resnet18
+pretrained_backbone_weights: ResNet18_Weights.IMAGENET1K_V1
+lr: 1.0e-5
+lr_backbone: 1.0e-5

@@ -18,14 +18,29 @@ def _load(path):
 class TabletopTaskEnv:
     def __init__(self, config):
         self.cfg = cfg = _load(config)
-        robot = _load(cfg["robot_config"])
-        base = _load(cfg["base_config"])
+        self.robot = _load(cfg["robot_config"])
+        self.base = base = _load(cfg["base_config"])
         base["ik"].update(cfg.get("ik", {}))
         self.camera_cfg = base["camera"]
         self.camera = None
-        self.model = m = mujoco.MjModel.from_xml_path(str(ROOT / cfg["scene_xml"]))
+        self.bounds = np.array(cfg["goal"]["half_extent_xy"])
+        self.criteria = cfg["success"]
+        self.exchange = cfg.get("handover")
+        self._build_scene(1.0)
+
+    def _build_scene(self, scale):
+        # Compile only on size changes so collision bounds and box inertia also
+        # follow the geometry. The XML specifies a fixed object mass.
+        cfg, robot = self.cfg, self.robot
+        spec = mujoco.MjSpec.from_file(str(ROOT / cfg["scene_xml"]))
+        box = spec.geom(cfg["object"]["name"])
+        if not np.allclose(box.size, cfg["object"]["half_size"]):
+            raise ValueError("Object dimensions disagree with scene XML")
+        box.size[:] *= scale
+        self.close()
+        self.model = m = spec.compile()
         self.data = d = mujoco.MjData(m)
-        self.ik = IKController(m, d, robot, base)
+        self.ik = IKController(m, d, robot, self.base)
         self.home = m.key(robot["simulation"]["home_keyframe"]).id
         self.table = m.geom("tabletop").id
         self.obj = d.body(cfg["object"]["name"])
@@ -33,20 +48,22 @@ class TabletopTaskEnv:
         self.geom = m.geom(self.obj.name)
         self.color = self.geom.rgba.copy()
         self.goal = d.site(cfg["goal"]["site"])
-        self.bounds = np.array(cfg["goal"]["half_extent_xy"])
-        if not (np.allclose(self.geom.size, cfg["object"]["half_size"]) and
-                np.allclose(m.site(self.goal.id).size[:2], self.bounds)):
-            raise ValueError("Task dimensions disagree with scene XML")
-        self.rest_z = base["tabletop"]["height"] + self.geom.size[2]
+        if not np.allclose(m.site(self.goal.id).size[:2], self.bounds):
+            raise ValueError("Goal dimensions disagree with scene XML")
+        self.scale = scale
+        self.rest_z = self.base["tabletop"]["height"] + self.geom.size[2]
         self.fingers = {
             side: {m.joint(g[key]).bodyid[0] for key in ("driven_joint", "follower_joint")}
             for side, g in robot["grippers"].items()
         }
-        self.criteria = cfg["success"]
-        self.exchange = cfg.get("handover")
 
-    def reset(self, seed=None, spawn_override=None, color_override=None):
-        """Overrides are absolute world (x,y) metres and normalized RGB."""
+    def reset(self, seed=None, spawn_override=None, color_override=None, scale_override=None):
+        """Override world (x,y) metres, normalized RGB and uniform size for one episode."""
+        scale = 1.0 if scale_override is None else float(scale_override)
+        if not np.isfinite(scale) or scale <= 0:
+            raise ValueError("Expected a finite positive object scale")
+        if scale != self.scale:
+            self._build_scene(scale)
         mujoco.mj_resetDataKeyframe(self.model, self.data, self.home)
         rng = np.random.default_rng(seed)
         obj = self.cfg["object"]
